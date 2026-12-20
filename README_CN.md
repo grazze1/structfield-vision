@@ -28,3 +28,14 @@ baseline 和三个参考应用统一标记在 `structfield.experimental` 下。
 [限制](docs/limitations.md)、[代码来源](docs/legal/CODE_PROVENANCE.md) 与
 [许可证范围](docs/legal/LICENSE_SCOPE.md)。本地发布流程不会 push、上传 PyPI 或创建
 托管 Release。
+
+### 纹理方向巡检示例
+
+运行 `python examples/07_texture_inspection.py` 检查合成条纹，或使用
+`python examples/07_texture_inspection.py weave.png --tile 32 --reference-deg 0 > tiles.csv`
+分析小幅织物图像。先对整图估计方向分布，再按图块汇总。边缘不足一块的像素也会保留。
+CSV 记录左上角像素位置、方向强度、轴向角度和相对参考方向的最小角度偏差。
+水平方向为 0°，垂直方向为 90°，旋转 180° 视为同轴。
+
+实验接口 `structfield.experimental.texture.texture_alignment` 用局部相干性加权方向分布的二倍角向量。
+默认强度低于 0.1 时 CSV 角度留空。交叉纹理可能相互抵消，适合用来筛选需复核的区域，不能直接当作缺陷概率。

@@ -40,27 +40,24 @@ def _gabor_kernels(
     radius = max(1, int(math.ceil(3.0 * sigma)))
     coordinate = torch.arange(-radius, radius + 1, device=reference.device, dtype=reference.dtype)
     yy, xx = torch.meshgrid(coordinate, coordinate, indexing="ij")
-    real_kernels: list[torch.Tensor] = []
-    imaginary_kernels: list[torch.Tensor] = []
-    for frequency in frequencies:
-        for index in range(num_orientations):
-            tangent_ccw = index * math.pi / num_orientations
-            # In y-down image coordinates this is the normal to the displayed
-            # counter-clockwise tangent (cos(theta), -sin(theta)).
-            normal = math.pi / 2.0 - tangent_ccw
-            across = xx * math.cos(normal) + yy * math.sin(normal)
-            along = -xx * math.sin(normal) + yy * math.cos(normal)
-            envelope = torch.exp(-(across.square() + 0.5 * along.square()) / (2.0 * sigma**2))
-            phase = 2.0 * math.pi * frequency * across
-            real = envelope * torch.cos(phase)
-            imaginary = envelope * torch.sin(phase)
-            real = real - real.mean()
-            imaginary = imaginary - imaginary.mean()
-            real = real / torch.sqrt(real.square().sum().clamp_min(eps))
-            imaginary = imaginary / torch.sqrt(imaginary.square().sum().clamp_min(eps))
-            real_kernels.append(real)
-            imaginary_kernels.append(imaginary)
-    return torch.stack(real_kernels)[:, None], torch.stack(imaginary_kernels)[:, None]
+    # The displayed tangent is counter-clockwise in y-down image coordinates.
+    # Keep the scalar trigonometry in double precision, as in the definition.
+    normals = [math.pi / 2.0 - i * math.pi / num_orientations for i in range(num_orientations)]
+    cosine = reference.new_tensor([math.cos(angle) for angle in normals])[:, None, None]
+    sine = reference.new_tensor([math.sin(angle) for angle in normals])[:, None, None]
+    across = xx * cosine + yy * sine
+    along = -xx * sine + yy * cosine
+    envelope = torch.exp(-(across.square() + 0.5 * along.square()) / (2.0 * sigma**2))
+    rates = reference.new_tensor([2.0 * math.pi * frequency for frequency in frequencies])
+    phase = rates[:, None, None, None] * across
+
+    def normalize(kernels: torch.Tensor) -> torch.Tensor:
+        centered = kernels - kernels.mean(dim=(-2, -1), keepdim=True)
+        norm = torch.sqrt(centered.square().sum(dim=(-2, -1), keepdim=True).clamp_min(eps))
+        # Flatten frequency first, then orientation, for the posterior reshape.
+        return (centered / norm).flatten(0, 1)[:, None]
+
+    return normalize(envelope * torch.cos(phase)), normalize(envelope * torch.sin(phase))
 
 
 def estimate_gabor_posterior(
