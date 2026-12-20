@@ -62,3 +62,17 @@ and [license scope](docs/legal/LICENSE_SCOPE.md). This local release process
 does not push, publish to PyPI, or create a hosted release.
 
 ![Synthetic public gallery](assets/gallery/synthetic_gallery.png)
+
+### Inspect orientation across an image
+
+Run `python examples/07_texture_inspection.py` for synthetic stripes, or
+`python examples/07_texture_inspection.py weave.png --tile 32 --reference-deg 0 > tiles.csv`
+for a small image. The estimator processes the image as a whole before aggregating
+tiles. The CSV gives the top-left pixel, alignment strength, axial angle and
+shortest deviation from the reference in degrees. Partial border tiles are retained.
+
+The experimental function `structfield.experimental.texture.texture_alignment`
+averages coherence-weighted doubled-angle vectors of the orientation posterior.
+Horizontal is 0°, vertical is 90°, and 180° is equivalent to 0°. Blank angles mark
+weak evidence (strength below 0.1 by default). Crossing textures can cancel out.
+Use the measurements to select regions for review, not as calibrated defect scores.
